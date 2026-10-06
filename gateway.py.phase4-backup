@@ -1,0 +1,142 @@
+from pymavlink import mavutil
+from datetime import datetime
+
+from auth import verify_tag
+from encryption import MAVLinkEncryptor
+
+
+INPUT_PORT = 14551
+OUTPUT_PORT = 14552
+
+encryptor = MAVLinkEncryptor()
+
+print("=" * 70)
+print("                    UAV SECURITY GATEWAY")
+print("=" * 70)
+
+print(f"[*] Listening for MAVLink on UDP {INPUT_PORT}")
+print(f"[*] Sending encrypted traffic to UDP {OUTPUT_PORT}")
+print("[*] Authentication: HMAC-SHA256")
+print("[*] Encryption    : AES-256-GCM")
+print("-" * 70)
+
+receiver = mavutil.mavlink_connection(
+    f"udpin:127.0.0.1:{INPUT_PORT}"
+)
+
+import socket
+
+sender = socket.socket(
+    socket.AF_INET,
+    socket.SOCK_DGRAM
+)
+
+print("[+] Security Gateway started")
+print("[*] Authentication inspection active")
+print("[*] AES-256-GCM encryption active")
+print("[*] Waiting for MAVLink traffic...")
+
+
+while True:
+
+    msg = receiver.recv_match(blocking=True)
+
+    if not msg:
+        continue
+
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S.%f"
+    )[:-3]
+
+    message_type = msg.get_type()
+    system_id = msg.get_srcSystem()
+    component_id = msg.get_srcComponent()
+
+    try:
+        sequence = msg.get_seq()
+    except Exception:
+        sequence = "N/A"
+
+    print()
+    print("=" * 70)
+    print("                 MAVLINK SECURITY INSPECTION")
+    print("=" * 70)
+
+    print(f"Timestamp   : {timestamp}")
+    print(f"Message     : {message_type}")
+    print(f"System ID   : {system_id}")
+    print(f"Component ID: {component_id}")
+    print(f"Sequence    : {sequence}")
+
+    allowed = True
+
+    # --------------------------------------------------------
+    # Existing Phase 3 HMAC authentication
+    # --------------------------------------------------------
+
+    if message_type == "STATUSTEXT":
+
+        text = msg.text
+
+        if "|TAG:" in text:
+
+            message, received_tag = text.rsplit("|TAG:", 1)
+
+            print(f"Message Data: {message}")
+            print(f"Auth Tag    : {received_tag[:16]}...")
+
+            if verify_tag(message, received_tag):
+
+                print("-" * 70)
+                print("Authentication: VALID")
+                print("Decision      : ALLOW")
+
+            else:
+
+                print("-" * 70)
+                print("Authentication: INVALID")
+                print("Decision      : DROP")
+
+                allowed = False
+
+        else:
+
+            print(f"Message Data: {text}")
+            print("-" * 70)
+            print("Authentication: MISSING")
+            print("Decision      : DROP")
+
+            allowed = False
+
+    else:
+
+        print("-" * 70)
+        print("Authentication: NOT APPLIED")
+        print("Decision      : ALLOW")
+
+    # --------------------------------------------------------
+    # Phase 4: AES-256-GCM encryption
+    # --------------------------------------------------------
+
+    if allowed:
+
+        raw_mavlink = bytes(msg.get_msgbuf())
+
+        encrypted_data = encryptor.encrypt(raw_mavlink)
+
+        sender.sendto(
+            encrypted_data,
+            ("127.0.0.1", OUTPUT_PORT)
+        )
+
+        print("Encryption    : AES-256-GCM")
+        print(f"MAVLink size  : {len(raw_mavlink)} bytes")
+        print(f"Encrypted size: {len(encrypted_data)} bytes")
+        print("Action        : ENCRYPT + FORWARD")
+
+    else:
+
+        print("Encryption    : SKIPPED")
+        print("Action        : DROP")
+
+    print("=" * 70)

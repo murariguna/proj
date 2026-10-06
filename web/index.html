@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>UAV Security Dashboard</title>
+
+    <!-- Leaflet map -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #111827;
+            color: white;
+        }
+
+        header {
+            padding: 18px 25px;
+            background: #1f2937;
+            border-bottom: 1px solid #374151;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        header p {
+            margin: 5px 0 0;
+            color: #9ca3af;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            height: calc(100vh - 91px);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .panel {
+            padding: 20px;
+            background: #1f2937;
+            border-left: 1px solid #374151;
+        }
+
+        .panel h2 {
+            margin-top: 0;
+        }
+
+        .telemetry-card {
+            background: #111827;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            border: 1px solid #374151;
+        }
+
+        .label {
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        .value {
+            font-size: 20px;
+            margin-top: 5px;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            background: #064e3b;
+            color: #6ee7b7;
+            text-align: center;
+        }
+
+        @media (max-width: 800px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            #map {
+                height: 500px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>UAV Security Dashboard</h1>
+    <p>Real-time ArduPilot SITL telemetry</p>
+</header>
+
+<div class="dashboard">
+
+    <div id="map"></div>
+
+    <div class="panel">
+
+        <h2>Telemetry</h2>
+
+        <div class="telemetry-card">
+            <div class="label">Latitude</div>
+            <div class="value" id="lat">--</div>
+        </div>
+
+        <div class="telemetry-card">
+            <div class="label">Longitude</div>
+            <div class="value" id="lon">--</div>
+        </div>
+
+        <div class="telemetry-card">
+            <div class="label">Altitude</div>
+            <div class="value" id="alt">--</div>
+        </div>
+
+        <div class="telemetry-card">
+            <div class="label">Relative Altitude</div>
+            <div class="value" id="relative-alt">--</div>
+        </div>
+
+        <div class="telemetry-card">
+            <div class="label">Heading</div>
+            <div class="value" id="heading">--</div>
+        </div>
+
+        <div class="telemetry-card">
+            <div class="label">Battery</div>
+            <div class="value" id="battery">--</div>
+        </div>
+
+        <div class="status" id="status">
+            Connecting to UAV...
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Leaflet JavaScript -->
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+</script>
+
+<script>
+
+    // Create map
+    const map = L.map("map").setView(
+        [-35.3632621, 149.1652373],
+        17
+    );
+
+    // OpenStreetMap tiles
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(map);
+
+    // UAV marker
+    const uavIcon = L.divIcon({
+        className: "uav-marker",
+        html: "🚁",
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+    });
+
+    const marker = L.marker(
+        [-35.3632621, 149.1652373],
+        { icon: uavIcon }
+    ).addTo(map);
+
+    marker.bindPopup("UAV");
+
+    // Get telemetry from Flask
+    async function updateTelemetry() {
+
+        try {
+
+            const response = await fetch("/telemetry");
+
+            const data = await response.json();
+
+            // Update text
+            document.getElementById("lat").textContent =
+                data.lat?.toFixed(7) ?? "--";
+
+            document.getElementById("lon").textContent =
+                data.lon?.toFixed(7) ?? "--";
+
+            document.getElementById("alt").textContent =
+                data.alt?.toFixed(2) + " m" ?? "--";
+
+            document.getElementById("relative-alt").textContent =
+                data.relative_alt?.toFixed(2) + " m" ?? "--";
+
+            document.getElementById("heading").textContent =
+                data.heading?.toFixed(0) + "°" ?? "--";
+
+            document.getElementById("battery").textContent =
+                data.battery + "%" ?? "--";
+
+            // Update UAV position
+            if (data.lat !== null && data.lon !== null) {
+
+                const position = [
+                    data.lat,
+                    data.lon
+                ];
+
+                marker.setLatLng(position);
+
+                map.panTo(position);
+            }
+
+            document.getElementById("status").textContent =
+                "● UAV Connected";
+
+        } catch (error) {
+
+            console.error(error);
+
+            document.getElementById("status").textContent =
+                "● UAV Connection Lost";
+        }
+    }
+
+    // Update every second
+    setInterval(updateTelemetry, 1000);
+
+    // First update immediately
+    updateTelemetry();
+
+</script>
+
+</body>
+</html>

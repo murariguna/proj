@@ -1,0 +1,105 @@
+from pymavlink import mavutil
+from datetime import datetime
+from auth import verify_tag
+
+INPUT_PORT = 14551
+OUTPUT_PORT = 14552
+
+print("=" * 70)
+print("                    UAV SECURITY GATEWAY")
+print("=" * 70)
+
+print(f"[*] Listening on UDP {INPUT_PORT}")
+print(f"[*] Forwarding allowed traffic to UDP {OUTPUT_PORT}")
+print("[*] Authentication: HMAC-SHA256")
+print("-" * 70)
+
+receiver = mavutil.mavlink_connection(
+    f"udpin:127.0.0.1:{INPUT_PORT}"
+)
+
+sender = mavutil.mavlink_connection(
+    f"udpout:127.0.0.1:{OUTPUT_PORT}"
+)
+
+print("[+] Security Gateway started")
+print("[*] Authentication inspection active")
+print("[*] Waiting for MAVLink traffic...")
+
+while True:
+
+    msg = receiver.recv_match(blocking=True)
+
+    if not msg:
+        continue
+
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S.%f"
+    )[:-3]
+
+    message_type = msg.get_type()
+    system_id = msg.get_srcSystem()
+    component_id = msg.get_srcComponent()
+
+    try:
+        sequence = msg.get_seq()
+    except Exception:
+        sequence = "N/A"
+
+    print()
+    print("=" * 70)
+    print("                 MAVLINK SECURITY INSPECTION")
+    print("=" * 70)
+
+    print(f"Timestamp   : {timestamp}")
+    print(f"Message     : {message_type}")
+    print(f"System ID   : {system_id}")
+    print(f"Component ID: {component_id}")
+    print(f"Sequence    : {sequence}")
+
+    # Authentication check for our controlled STATUSTEXT test
+    if message_type == "STATUSTEXT":
+
+        text = msg.text
+
+        if "|TAG:" in text:
+
+            message, received_tag = text.rsplit("|TAG:", 1)
+
+            print(f"Message Data: {message}")
+            print(f"Auth Tag    : {received_tag[:16]}...")
+
+            if verify_tag(message, received_tag):
+
+                print("-" * 70)
+                print("Authentication: VALID")
+                print("Decision      : ALLOW")
+                print("Action        : FORWARD")
+
+                sender.mav.send(msg)
+
+            else:
+
+                print("-" * 70)
+                print("Authentication: INVALID")
+                print("Decision      : BLOCK")
+                print("Action        : DROP")
+
+        else:
+
+            print(f"Message Data: {text}")
+            print("-" * 70)
+            print("Authentication: MISSING")
+            print("Decision      : BLOCK")
+            print("Action        : DROP")
+
+    else:
+
+        print("-" * 70)
+        print("Authentication: NOT APPLIED")
+        print("Decision      : ALLOW")
+        print("Action        : FORWARD")
+
+        sender.mav.send(msg)
+
+    print("=" * 70)

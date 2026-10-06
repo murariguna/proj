@@ -1,0 +1,1 @@
+Phase 1-2 complete: ArduPilot SITL working, MAVLink telemetry received, controlled packet injection tested successfully on UDP 14551.

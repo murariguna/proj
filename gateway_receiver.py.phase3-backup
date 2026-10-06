@@ -1,0 +1,65 @@
+from pymavlink import mavutil
+from datetime import datetime
+
+PORT = 14552
+
+print("=" * 70)
+print("                    GATEWAY OUTPUT RECEIVER")
+print("=" * 70)
+
+print(f"[*] Listening on UDP {PORT}")
+print("[*] Waiting for traffic from Security Gateway...")
+print("-" * 70)
+
+connection = mavutil.mavlink_connection(
+    f"udpin:127.0.0.1:{PORT}"
+)
+
+while True:
+
+    msg = connection.recv_match(blocking=True)
+
+    if not msg:
+        continue
+
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S.%f"
+    )[:-3]
+
+    message_type = msg.get_type()
+    system_id = msg.get_srcSystem()
+    component_id = msg.get_srcComponent()
+
+    try:
+        sequence = msg.get_seq()
+    except Exception:
+        sequence = "N/A"
+
+    print()
+    print("=" * 70)
+    print("                 FORWARDED MAVLINK PACKET")
+    print("=" * 70)
+
+    print(f"Timestamp   : {timestamp}")
+    print(f"Message     : {message_type}")
+    print(f"System ID   : {system_id}")
+    print(f"Component ID: {component_id}")
+    print(f"Sequence    : {sequence}")
+
+    if message_type == "STATUSTEXT":
+        print(f"Severity    : {msg.severity}")
+        print(f"Text        : {msg.text}")
+
+    elif message_type == "GLOBAL_POSITION_INT":
+        print(f"Latitude    : {msg.lat / 1e7:.7f}")
+        print(f"Longitude   : {msg.lon / 1e7:.7f}")
+        print(f"Altitude    : {msg.relative_alt / 1000:.2f} m")
+
+    elif message_type == "ATTITUDE":
+        print(f"Roll        : {msg.roll * 57.2958:.2f} degrees")
+        print(f"Pitch       : {msg.pitch * 57.2958:.2f} degrees")
+        print(f"Yaw         : {msg.yaw * 57.2958:.2f} degrees")
+
+    print("-" * 70)
+    print("Status      : RECEIVED FROM SECURITY GATEWAY")
+    print("=" * 70)
