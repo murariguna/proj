@@ -1,8 +1,13 @@
+import os
+os.environ["MAVLINK20"] = "1"
 
 import socket
 
 from pymavlink import mavutil
 from encryption import MAVLinkEncryptor
+from strict_signing import enable_strict_parser
+from replay_store import ReplayStore
+from security_config import SIGNING_KEY, RECEIVER_REPLAY_DB_PATH
 
 
 from security_config import (
@@ -31,6 +36,13 @@ def main():
     print("[*] Waiting for encrypted MAVLink traffic...")
     print("-" * 70)
 
+    replay_store = ReplayStore(RECEIVER_REPLAY_DB_PATH)
+
+    parser = mavutil.mavlink.MAVLink(None)
+    enable_strict_parser(parser, SIGNING_KEY, replay_store)
+
+    print("[SECURITY] Independent receiver replay protection enabled")
+
     try:
         while True:
             encrypted_data, address = sock.recvfrom(4096)
@@ -38,11 +50,10 @@ def main():
             try:
                 raw_mavlink = encryptor.decrypt(encrypted_data)
 
-                # Parse each decrypted datagram independently
-                parser = mavutil.mavlink.MAVLink(None)
-                parser.robust_parsing = True
-
-                messages = parser.parse_buffer(raw_mavlink)
+                # Authenticate one complete decrypted MAVLink frame
+                messages = [
+                    parser.decode(bytearray(raw_mavlink))
+                ]
 
                 if not messages:
                     print("[!] No MAVLink message parsed")
@@ -55,6 +66,10 @@ def main():
                         continue
 
                     if message_type.startswith("UNKNOWN"):
+                        continue
+
+                    if not msg.get_signed():
+                        print("[SECURITY] Unsigned message rejected")
                         continue
 
                     print("-" * 70)
@@ -95,6 +110,8 @@ def main():
     finally:
         sock.close()
         forward_sock.close()
+        replay_store.close()
+        print("[SECURITY] Receiver replay database closed")
 
 
 if __name__ == "__main__":

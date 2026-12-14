@@ -126,3 +126,15 @@ REPLAY_DB_PATH = Path(
         str(BASE_DIR / ".secrets" / "replay_state.db")
     )
 )
+
+
+# Independent encrypted receiver replay protection
+RECEIVER_REPLAY_DB_PATH = Path(
+    os.getenv(
+        "UAV_RECEIVER_REPLAY_DB_PATH",
+        str(SECRETS_DIR / "receiver_replay_state.db")
+    )
+)
+
+if RECEIVER_REPLAY_DB_PATH.resolve() == REPLAY_DB_PATH.resolve():
+    raise ValueError("Gateway and receiver replay databases must be separate")

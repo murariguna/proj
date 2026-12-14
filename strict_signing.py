@@ -16,8 +16,27 @@ def enable_strict_signing(connection, signing_key, replay_store=None):
         allow_unsigned_callback=None
     )
 
+    enable_strict_parser(
+        connection.mav, signing_key, replay_store
+    )
+
+
+def enable_strict_parser(parser, signing_key, replay_store=None):
+    """Enable strict authentication on a standalone parser."""
+
+    if len(signing_key) != 32:
+        raise ValueError("Signing key must be 32 bytes")
+
+    import time
+
+    parser.signing.secret_key = signing_key
+    parser.signing.sign_outgoing = False
+    parser.signing.allow_unsigned_callback = None
+    parser.signing.timestamp = int(
+        (time.time() - 1420070400) * 100000
+    )
+
     key_id = hashlib.sha256(signing_key).hexdigest()
-    parser = connection.mav
     original_check = parser.check_signature
 
     def secure_check(self, msgbuf, srcSystem, srcComponent):
