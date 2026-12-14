@@ -1,68 +1,100 @@
+
 import socket
 
 from pymavlink import mavutil
 from encryption import MAVLinkEncryptor
 
 
-HOST = "127.0.0.1"
-PORT = 14552
+from security_config import (
+    RECEIVER_BIND_HOST as HOST,
+    OUTPUT_PORT as PORT,
+    DASHBOARD_FEED_HOST as FEED_HOST,
+    DASHBOARD_FEED_PORT as FEED_PORT,
+)
 
 encryptor = MAVLinkEncryptor()
-
-# MAVLink 2 parser
-parser = mavutil.mavlink.MAVLink(None)
-parser.robust_parsing = True
 
 
 def main():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((HOST, PORT))
 
+    forward_sock = socket.socket(
+        socket.AF_INET, socket.SOCK_DGRAM
+    )
+
     print("=" * 70)
-    print("             ENCRYPTED MAVLINK RECEIVER")
+    print("       SECURE MAVLINK RECEIVER")
     print("=" * 70)
     print(f"[*] Listening on UDP {PORT}")
+    print(f"[*] Dashboard feed: {FEED_HOST}:{FEED_PORT}")
     print("[*] Waiting for encrypted MAVLink traffic...")
     print("-" * 70)
 
-    while True:
-        encrypted_data, address = sock.recvfrom(4096)
+    try:
+        while True:
+            encrypted_data, address = sock.recvfrom(4096)
 
-        try:
-            raw_mavlink = encryptor.decrypt(encrypted_data)
+            try:
+                raw_mavlink = encryptor.decrypt(encrypted_data)
 
-            print()
-            print(f"[+] Encrypted packet received from {address}")
-            print(f"[+] Encrypted size : {len(encrypted_data)} bytes")
-            print(f"[+] Decrypted size : {len(raw_mavlink)} bytes")
-            print(f"[+] MAVLink header : {hex(raw_mavlink[0])}")
+                # Parse each decrypted datagram independently
+                parser = mavutil.mavlink.MAVLink(None)
+                parser.robust_parsing = True
 
-            messages = parser.parse_buffer(raw_mavlink)
+                messages = parser.parse_buffer(raw_mavlink)
 
-            if not messages:
-                print("[!] No MAVLink message parsed")
-                continue
+                if not messages:
+                    print("[!] No MAVLink message parsed")
+                    continue
 
-            for msg in messages:
-                print("-" * 70)
-                print(f"Message     : {msg.get_type()}")
-                print(f"System ID   : {msg.get_srcSystem()}")
-                print(f"Component ID: {msg.get_srcComponent()}")
+                for msg in messages:
+                    message_type = msg.get_type()
 
-                if msg.get_type() == "GLOBAL_POSITION_INT":
-                    print(f"Latitude    : {msg.lat / 1e7:.7f}")
-                    print(f"Longitude   : {msg.lon / 1e7:.7f}")
-                    print(f"Altitude    : {msg.relative_alt / 1000:.2f} m")
+                    if message_type == "BAD_DATA":
+                        continue
 
-                elif msg.get_type() == "ATTITUDE":
-                    print(f"Roll        : {msg.roll * 57.2958:.2f} degrees")
-                    print(f"Pitch       : {msg.pitch * 57.2958:.2f} degrees")
-                    print(f"Yaw         : {msg.yaw * 57.2958:.2f} degrees")
+                    if message_type.startswith("UNKNOWN"):
+                        continue
 
-                print("Status      : DECRYPTED + PARSED")
+                    print("-" * 70)
+                    print(f"Source      : {address}")
+                    print(f"Encrypted   : {len(encrypted_data)} bytes")
+                    print(f"Message     : {message_type}")
+                    print(f"System ID   : {msg.get_srcSystem()}")
+                    print(f"Component ID: {msg.get_srcComponent()}")
 
-        except Exception as e:
-            print(f"[!] Decryption/parsing failed: {e}")
+                    if message_type == "GLOBAL_POSITION_INT":
+                        print(f"Latitude    : {msg.lat / 1e7:.7f}")
+                        print(f"Longitude   : {msg.lon / 1e7:.7f}")
+                        print(
+                            f"Altitude    : "
+                            f"{msg.relative_alt / 1000:.2f} m"
+                        )
+
+                    elif message_type == "ATTITUDE":
+                        print(f"Roll        : {msg.roll * 57.2958:.2f}")
+                        print(f"Pitch       : {msg.pitch * 57.2958:.2f}")
+                        print(f"Yaw         : {msg.yaw * 57.2958:.2f}")
+
+                    # Forward successfully parsed MAVLink frame
+                    forward_sock.sendto(
+                        bytes(msg.get_msgbuf()),
+                        (FEED_HOST, FEED_PORT)
+                    )
+
+                    print("Status      : DECRYPTED + PARSED")
+                    print("Dashboard   : FORWARDED")
+
+            except Exception as e:
+                print(f"[!] Packet rejected or processing failed: {e}")
+
+    except KeyboardInterrupt:
+        print("\n[*] Secure receiver stopped.")
+
+    finally:
+        sock.close()
+        forward_sock.close()
 
 
 if __name__ == "__main__":

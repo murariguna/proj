@@ -1,8 +1,14 @@
+import os
+os.environ["MAVLINK20"] = "1"
 from pymavlink import mavutil
-from security_config import SIGNING_KEY
+from security_config import (
+    SIGNING_KEY,
+    CUSTOM_SIGNING_TEST_PORT,
+    LINK_ID,
+)
 import time
 
-PORT = 14553
+PORT = CUSTOM_SIGNING_TEST_PORT
 
 sender = mavutil.mavlink_connection(
     f"udpout:127.0.0.1:{PORT}"
@@ -11,7 +17,7 @@ sender = mavutil.mavlink_connection(
 sender.setup_signing(
     SIGNING_KEY,
     sign_outgoing=True,
-    link_id=1
+    link_id=LINK_ID
 )
 
 print("=" * 70)

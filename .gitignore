@@ -6,4 +6,13 @@ logs/
 *.tlog.raw
 eeprom.bin
 terrain/
-security_config.py
+
+# Local secrets and backups
+.env
+.env.*
+!.env.example
+.secrets/
+backups/
+*.bak
+*.bak.*
+*-backup

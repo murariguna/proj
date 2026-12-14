@@ -1,18 +1,18 @@
+import os
+os.environ["MAVLINK20"] = "1"
 from pymavlink import mavutil
-import hashlib
 
-KEY_TEXT = "uav-security-demo-key"
-
-secret_key = hashlib.sha256(
-    KEY_TEXT.encode("ascii")
-).digest()
+from security_config import (
+    SIGNING_KEY as secret_key,
+    NATIVE_SIGNING_TEST_PORT,
+)
 
 print("=" * 70)
 print("          NATIVE MAVLINK 2 SIGNING RECEIVER")
 print("=" * 70)
 
 receiver = mavutil.mavlink_connection(
-    "udpin:127.0.0.1:14553"
+    f"udpin:127.0.0.1:{NATIVE_SIGNING_TEST_PORT}"
 )
 
 receiver.setup_signing(
@@ -34,9 +34,8 @@ while True:
     print()
     print(f"Message : {msg.get_type()}")
 
-    if getattr(msg, "signature", None):
+    if msg.get_signed():
         print("Signing : SIGNATURE PRESENT")
-        print(f"Signature: {msg.signature}")
     else:
         print("Signing : NO SIGNATURE")
 

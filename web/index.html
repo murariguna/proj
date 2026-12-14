@@ -1,16 +1,15 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>UAV Security Dashboard</title>
 
-    <!-- Leaflet map -->
-    <link
-        rel="stylesheet"
-        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    />
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <style>
         * {
@@ -20,82 +19,257 @@
         body {
             margin: 0;
             font-family: Arial, sans-serif;
-            background: #111827;
-            color: white;
+            background: #16191e;
+            color: #e5e7eb;
+            font-size: 14px;
         }
 
         header {
-            padding: 18px 25px;
-            background: #1f2937;
-            border-bottom: 1px solid #374151;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+            padding: 20px 28px;
+            background: #20242a;
+            border-bottom: 1px solid #363c44;
         }
 
-        header h1 {
+        h1 {
+            font-size: 23px;
+            font-weight: 600;
             margin: 0;
-            font-size: 24px;
         }
 
         header p {
-            margin: 5px 0 0;
-            color: #9ca3af;
+            color: #a0a7b1;
+            font-size: 13px;
+            margin: 6px 0 0;
+        }
+
+        #status {
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .live {
+            color: #69bf91;
+        }
+
+        .stale {
+            color: #e5b65a;
+        }
+
+        .disconnected {
+            color: #e57373;
+        }
+
+        .system-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            padding: 12px 28px;
+            background: #1b1f24;
+            border-bottom: 1px solid #363c44;
+            color: #a0a7b1;
+            font-size: 12px;
+        }
+
+        main {
+            max-width: 1600px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .metric {
+            background: #20242a;
+            border: 1px solid #363c44;
+            border-radius: 5px;
+            padding: 18px;
+        }
+
+        .metric-label {
+            color: #a0a7b1;
+            font-size: 12px;
+        }
+
+        .metric-value {
+            font-size: 27px;
+            margin-top: 10px;
+            font-variant-numeric: tabular-nums;
         }
 
         .dashboard {
             display: grid;
-            grid-template-columns: 1fr 320px;
-            height: calc(100vh - 91px);
-        }
-
-        #map {
-            width: 100%;
-            height: 100%;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 20px;
+            align-items: start;
         }
 
         .panel {
-            padding: 20px;
-            background: #1f2937;
-            border-left: 1px solid #374151;
+            background: #20242a;
+            border: 1px solid #363c44;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 16px;
         }
 
-        .panel h2 {
-            margin-top: 0;
+        .panel-header {
+            padding: 15px 18px;
+            border-bottom: 1px solid #363c44;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
         }
 
-        .telemetry-card {
-            background: #111827;
-            padding: 15px;
-            margin-bottom: 12px;
-            border-radius: 8px;
-            border: 1px solid #374151;
+        .panel-header h2 {
+            font-size: 15px;
+            font-weight: 600;
+            margin: 0;
         }
 
-        .label {
-            color: #9ca3af;
+        #map {
+            height: 520px;
+            width: 100%;
+            background: #2c333b;
+        }
+
+        .map-footer {
+            padding: 12px 16px;
+            color: #a0a7b1;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        button {
+            background: #30363e;
+            color: #e5e7eb;
+            border: 1px solid #48515c;
+            border-radius: 4px;
+            padding: 7px 12px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #404854;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        td {
+            padding: 15px 18px;
+            border-bottom: 1px solid #363c44;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        td:first-child {
+            color: #a0a7b1;
+        }
+
+        td:last-child {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        #warning {
+            background: #332a20;
+            color: #e5b65a;
+            border: 1px solid #695332;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        #warning[hidden] {
+            display: none;
+        }
+
+        .battery-track {
+            height: 5px;
+            background: #363c44;
+            margin-top: 12px;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        #battery-bar {
+            height: 100%;
+            width: 0;
+            background: #69bf91;
+        }
+
+        .security-info {
+            padding: 16px 18px;
+            color: #a0a7b1;
+            line-height: 1.8;
             font-size: 13px;
         }
 
-        .value {
-            font-size: 20px;
-            margin-top: 5px;
+        .security-info strong {
+            color: #e5e7eb;
+            font-weight: 500;
         }
 
-        .status {
-            margin-top: 20px;
-            padding: 12px;
-            border-radius: 8px;
-            background: #064e3b;
-            color: #6ee7b7;
+        .uav-marker {
+            background: #326da1;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 1px 5px #0006;
+        }
+
+        footer {
             text-align: center;
+            color: #8e969f;
+            font-size: 12px;
+            padding: 20px;
+            border-top: 1px solid #363c44;
         }
 
-        @media (max-width: 800px) {
+        @media (max-width: 900px) {
             .dashboard {
                 grid-template-columns: 1fr;
-                height: auto;
+            }
+
+            .summary {
+                grid-template-columns: repeat(2, 1fr);
             }
 
             #map {
-                height: 500px;
+                height: 400px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            main {
+                padding: 12px;
+            }
+
+            .metric-value {
+                font-size: 21px;
+            }
+
+            .system-bar {
+                gap: 12px;
             }
         }
     </style>
@@ -104,150 +278,472 @@
 <body>
 
 <header>
-    <h1>UAV Security Dashboard</h1>
-    <p>Real-time ArduPilot SITL telemetry</p>
+    <div>
+        <h1>UAV Security Dashboard</h1>
+        <p>ArduPilot SITL — Ground Monitoring Station</p>
+    </div>
+
+    <span id="status" class="disconnected" role="status">
+        Connecting...
+    </span>
 </header>
 
-<div class="dashboard">
+<div class="system-bar">
+    <span>Vehicle: UAV-01</span>
+    <span>Environment: Simulation</span>
+    <span>Protocol: MAVLink</span>
+    <span id="clock"></span>
+</div>
 
-    <div id="map"></div>
+<main>
 
-    <div class="panel">
+    <div id="warning" role="alert" hidden></div>
 
-        <h2>Telemetry</h2>
+    <div class="summary">
 
-        <div class="telemetry-card">
-            <div class="label">Latitude</div>
-            <div class="value" id="lat">--</div>
+        <div class="metric">
+            <div class="metric-label">Altitude (MSL)</div>
+            <div class="metric-value" id="alt">--</div>
         </div>
 
-        <div class="telemetry-card">
-            <div class="label">Longitude</div>
-            <div class="value" id="lon">--</div>
+        <div class="metric">
+            <div class="metric-label">Battery</div>
+            <div class="metric-value" id="battery">--</div>
+
+            <div class="battery-track">
+                <div id="battery-bar"></div>
+            </div>
         </div>
 
-        <div class="telemetry-card">
-            <div class="label">Altitude</div>
-            <div class="value" id="alt">--</div>
+        <div class="metric">
+            <div class="metric-label">Heading</div>
+            <div class="metric-value" id="heading">--</div>
         </div>
 
-        <div class="telemetry-card">
-            <div class="label">Relative Altitude</div>
-            <div class="value" id="relative-alt">--</div>
-        </div>
-
-        <div class="telemetry-card">
-            <div class="label">Heading</div>
-            <div class="value" id="heading">--</div>
-        </div>
-
-        <div class="telemetry-card">
-            <div class="label">Battery</div>
-            <div class="value" id="battery">--</div>
-        </div>
-
-        <div class="status" id="status">
-            Connecting to UAV...
+        <div class="metric">
+            <div class="metric-label">Telemetry messages</div>
+            <div class="metric-value" id="packets">--</div>
         </div>
 
     </div>
 
-</div>
+    <div class="dashboard">
 
-<!-- Leaflet JavaScript -->
-<script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+        <div>
+
+            <section class="panel">
+
+                <div class="panel-header">
+                    <h2>Vehicle Position</h2>
+                    <span id="map-status">Waiting for GPS</span>
+                </div>
+
+                <div id="map"></div>
+
+                <div class="map-footer">
+                    <span id="coordinates">No GPS data</span>
+
+                    <button id="follow-button" type="button">
+                        Follow vehicle: ON
+                    </button>
+                </div>
+
+            </section>
+
+            <section class="panel">
+
+                <div class="panel-header">
+                    <h2>Communication Security</h2>
+                </div>
+
+                <div class="security-info">
+                    <strong>Encryption:</strong>
+                    AES-256-GCM (gateway to receiver)
+                    <br>
+
+                    <strong>Traffic protection:</strong>
+                    Gateway rate limiting
+                    <br>
+
+                    <strong>Event logging:</strong>
+                    Hash-chained audit records
+                    <br>
+
+                    <strong>Telemetry feed:</strong>
+                    UDP port 14553
+                    <br>
+
+                    Configured security features.
+                    Live security statistics are not available.
+                </div>
+
+            </section>
+
+        </div>
+
+        <aside>
+
+            <section class="panel">
+
+                <div class="panel-header">
+                    <h2>Flight Telemetry</h2>
+                </div>
+
+                <table>
+                    <tr>
+                        <td>Latitude</td>
+                        <td id="lat">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Longitude</td>
+                        <td id="lon">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Relative altitude</td>
+                        <td id="relative-alt">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Data state</td>
+                        <td id="data-state">Waiting</td>
+                    </tr>
+                </table>
+
+            </section>
+
+            <section class="panel">
+
+                <div class="panel-header">
+                    <h2>Connection Details</h2>
+                </div>
+
+                <table>
+                    <tr>
+                        <td>Telemetry status</td>
+                        <td id="connection">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Telemetry age</td>
+                        <td id="age">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Dashboard API</td>
+                        <td id="api-status">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Last received (UTC)</td>
+                        <td id="last-received">--</td>
+                    </tr>
+
+                    <tr>
+                        <td>Stale timeout</td>
+                        <td>5 seconds</td>
+                    </tr>
+
+                    <tr>
+                        <td>Disconnect timeout</td>
+                        <td>15 seconds</td>
+                    </tr>
+                </table>
+
+            </section>
+
+        </aside>
+
+    </div>
+
+</main>
+
+<footer>
+    UAV Communication Security Project |
+    ArduPilot SITL and MAVLink
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
 </script>
 
 <script>
+    const el = id => document.getElementById(id);
 
-    // Create map
-    const map = L.map("map").setView(
-        [-35.3632621, 149.1652373],
-        17
-    );
+    let map = null;
+    let marker = null;
+    let follow = true;
+    let lastPosition = null;
 
-    // OpenStreetMap tiles
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom: 19,
-            attribution: "&copy; OpenStreetMap contributors"
+    // Initialize the tracking map
+    try {
+        map = L.map("map").setView(
+            [-35.3632621, 149.1652373], 17
+        );
+
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }
+        ).addTo(map);
+
+        map.on("dragstart", function () {
+            follow = false;
+            updateFollowButton();
+        });
+
+    } catch (error) {
+        console.error(error);
+        el("map").textContent = "Map unavailable";
+        el("follow-button").disabled = true;
+    }
+
+    function updateFollowButton() {
+        el("follow-button").textContent =
+            "Follow vehicle: " + (follow ? "ON" : "OFF");
+    }
+
+    el("follow-button").onclick = function () {
+        follow = !follow;
+        updateFollowButton();
+
+        if (follow && map && lastPosition) {
+            map.panTo(lastPosition);
         }
-    ).addTo(map);
+    };
 
-    // UAV marker
-    const uavIcon = L.divIcon({
-        className: "uav-marker",
-        html: "🚁",
-        iconSize: [30, 30],
-        iconAnchor: [15, 15]
-    });
+    function format(value, decimals, unit = "") {
+        return Number.isFinite(value)
+            ? value.toFixed(decimals) + unit
+            : "--";
+    }
 
-    const marker = L.marker(
-        [-35.3632621, 149.1652373],
-        { icon: uavIcon }
-    ).addTo(map);
+    function updateClock() {
+        el("clock").textContent =
+            new Date().toLocaleTimeString();
+    }
 
-    marker.bindPopup("UAV");
+    updateClock();
+    setInterval(updateClock, 1000);
 
-    // Get telemetry from Flask
+    // Display the actual backend connection state
+    function updateStatus(status, apiOnline) {
+
+        const state = el("status");
+        const warning = el("warning");
+
+        el("connection").textContent =
+            apiOnline ? status : "UNKNOWN";
+
+        if (status === "LIVE" && apiOnline) {
+
+            state.textContent = "● Connected";
+            state.className = "live";
+
+            el("connection").className = "live";
+            el("data-state").textContent = "Latest values";
+
+            warning.hidden = true;
+
+        } else if (status === "STALE" && apiOnline) {
+
+            state.textContent = "● Stale";
+            state.className = "stale";
+
+            el("connection").className = "stale";
+            el("data-state").textContent = "Last known";
+
+            warning.hidden = false;
+            warning.textContent =
+                "Telemetry updates interrupted. " +
+                "Displayed values may be outdated.";
+
+        } else {
+
+            state.textContent = apiOnline
+                ? "● Disconnected"
+                : "● API Offline";
+
+            state.className = "disconnected";
+            el("connection").className = "disconnected";
+            el("data-state").textContent = "Last known";
+
+            warning.hidden = false;
+
+            warning.textContent = apiOnline
+                ? "Telemetry connection lost. " +
+                  "Displayed values are not current."
+                : "Dashboard API unavailable. " +
+                  "UAV connection state is unknown.";
+        }
+
+        el("map-status").textContent = lastPosition
+            ? status === "LIVE" && apiOnline
+                ? "Latest position"
+                : "Last known position"
+            : "Waiting for GPS";
+
+        if (marker) {
+            marker.setOpacity(
+                status === "LIVE" && apiOnline ? 1 : 0.5
+            );
+        }
+    }
+
+    function updatePosition(data) {
+
+        if (!Number.isFinite(data.lat) ||
+            !Number.isFinite(data.lon) ||
+            Math.abs(data.lat) > 90 ||
+            Math.abs(data.lon) > 180) {
+            return;
+        }
+
+        const position = [data.lat, data.lon];
+
+        const changed = !lastPosition ||
+            position[0] !== lastPosition[0] ||
+            position[1] !== lastPosition[1];
+
+        lastPosition = position;
+
+        el("coordinates").textContent =
+            data.lat.toFixed(7) + ", " +
+            data.lon.toFixed(7);
+
+        if (!map) return;
+
+        if (!marker) {
+
+            const icon = L.divIcon({
+                className: "uav-marker",
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+
+            marker = L.marker(position, {
+                icon: icon
+            }).addTo(map);
+
+            marker.bindPopup("UAV position");
+
+            map.setView(position, 17);
+
+        } else if (changed) {
+
+            marker.setLatLng(position);
+        }
+
+        if (follow && changed && data.status === "LIVE") {
+            map.panTo(position);
+        }
+    }
+
+    function updateBattery(battery) {
+
+        const valid = Number.isFinite(battery) &&
+                      battery >= 0 && battery <= 100;
+
+        el("battery").textContent =
+            valid ? battery + "%" : "--";
+
+        el("battery-bar").style.width =
+            valid ? battery + "%" : "0%";
+
+        el("battery-bar").style.background =
+            battery <= 20 ? "#e57373" :
+            battery <= 40 ? "#e5b65a" : "#69bf91";
+    }
+
+    // Read telemetry from the Flask API
     async function updateTelemetry() {
 
-        try {
+        const controller = new AbortController();
 
-            const response = await fetch("/telemetry");
+        const timeout = setTimeout(
+            () => controller.abort(), 3000
+        );
+
+        try {
+            const response = await fetch("/telemetry", {
+                cache: "no-store",
+                signal: controller.signal
+            });
+
+            if (!response.ok) {
+                throw new Error("Telemetry request failed");
+            }
 
             const data = await response.json();
 
-            // Update text
-            document.getElementById("lat").textContent =
-                data.lat?.toFixed(7) ?? "--";
-
-            document.getElementById("lon").textContent =
-                data.lon?.toFixed(7) ?? "--";
-
-            document.getElementById("alt").textContent =
-                data.alt?.toFixed(2) + " m" ?? "--";
-
-            document.getElementById("relative-alt").textContent =
-                data.relative_alt?.toFixed(2) + " m" ?? "--";
-
-            document.getElementById("heading").textContent =
-                data.heading?.toFixed(0) + "°" ?? "--";
-
-            document.getElementById("battery").textContent =
-                data.battery + "%" ?? "--";
-
-            // Update UAV position
-            if (data.lat !== null && data.lon !== null) {
-
-                const position = [
-                    data.lat,
-                    data.lon
-                ];
-
-                marker.setLatLng(position);
-
-                map.panTo(position);
+            if (!["LIVE", "STALE", "DISCONNECTED"]
+                    .includes(data.status)) {
+                throw new Error("Invalid telemetry status");
             }
 
-            document.getElementById("status").textContent =
-                "● UAV Connected";
+            el("lat").textContent =
+                format(data.lat, 7);
+
+            el("lon").textContent =
+                format(data.lon, 7);
+
+            el("alt").textContent =
+                format(data.alt, 2, " m");
+
+            el("relative-alt").textContent =
+                format(data.relative_alt, 3, " m");
+
+            el("heading").textContent =
+                Number.isFinite(data.heading) &&
+                data.heading >= 0 &&
+                data.heading <= 360
+                    ? format(data.heading, 0, "°")
+                    : "--";
+
+            el("age").textContent =
+                format(data.telemetry_age, 2, " s");
+
+            el("packets").textContent =
+                Number.isFinite(data.packets_received)
+                    ? data.packets_received.toLocaleString()
+                    : "--";
+
+            const timestamp = data.last_received
+                ? new Date(data.last_received)
+                : null;
+
+            el("last-received").textContent =
+                timestamp && !isNaN(timestamp.getTime())
+                    ? timestamp.toISOString()
+                        .slice(11, 19)
+                    : "--";
+
+            el("api-status").textContent = "Online";
+            el("api-status").className = "live";
+
+            updateBattery(data.battery);
+            updatePosition(data);
+            updateStatus(data.status, true);
 
         } catch (error) {
 
             console.error(error);
 
-            document.getElementById("status").textContent =
-                "● UAV Connection Lost";
+            el("api-status").textContent = "Offline";
+            el("api-status").className = "disconnected";
+            el("age").textContent = "--";
+
+            updateStatus("DISCONNECTED", false);
+
+        } finally {
+
+            clearTimeout(timeout);
+            setTimeout(updateTelemetry, 1000);
         }
     }
 
-    // Update every second
-    setInterval(updateTelemetry, 1000);
-
-    // First update immediately
     updateTelemetry();
 
 </script>

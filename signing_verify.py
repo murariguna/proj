@@ -1,7 +1,13 @@
+import os
+os.environ["MAVLINK20"] = "1"
 from pymavlink import mavutil
-from security_config import SIGNING_KEY
+from security_config import (
+    SIGNING_KEY,
+    CUSTOM_SIGNING_TEST_PORT,
+    LINK_ID,
+)
 
-PORT = 14553
+PORT = CUSTOM_SIGNING_TEST_PORT
 
 print("=" * 70)
 print("             MAVLINK 2 SIGNING VERIFIER")
@@ -35,7 +41,7 @@ while True:
 
     print("Message :", msg.get_type())
 
-    signature = getattr(msg, "signature", None)
+    signature = msg.get_signed()
 
     if signature:
         print("Signing : SIGNATURE PRESENT")

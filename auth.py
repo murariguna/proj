@@ -2,7 +2,7 @@ import hmac
 import hashlib
 
 # Shared secret between trusted sender and gateway
-SECRET_KEY = b"uav-security-demo-key"
+from security_config import SIGNING_KEY as SECRET_KEY
 
 
 def create_tag(message):

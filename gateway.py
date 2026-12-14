@@ -9,9 +9,14 @@ from encryption import MAVLinkEncryptor
 from flood_protection import FloodProtection
 
 
-INPUT_PORT = 14551
-OUTPUT_PORT = 14552
-OUTPUT_ADDRESS = "127.0.0.1"
+from security_config import (
+    GATEWAY_HOST,
+    INPUT_PORT,
+    OUTPUT_PORT,
+    RECEIVER_HOST,
+)
+
+OUTPUT_ADDRESS = RECEIVER_HOST
 ATTACKER_SYSTEM_ID = 99
 
 encryptor = MAVLinkEncryptor()
@@ -65,7 +70,7 @@ print("[*] Audit logging  : Hash-chained JSONL")
 print("-" * 70)
 
 receiver = mavutil.mavlink_connection(
-    f"udpin:127.0.0.1:{INPUT_PORT}"
+    f"udpin:{GATEWAY_HOST}:{INPUT_PORT}"
 )
 sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 

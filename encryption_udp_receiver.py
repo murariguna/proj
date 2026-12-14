@@ -4,7 +4,9 @@ from encryption import MAVLinkEncryptor
 
 
 HOST = "127.0.0.1"
-PORT = 14600
+from security_config import ENCRYPTION_TEST_PORT
+
+PORT = ENCRYPTION_TEST_PORT
 
 encryptor = MAVLinkEncryptor()
 
