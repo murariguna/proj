@@ -117,3 +117,12 @@ CUSTOM_SIGNING_TEST_PORT = get_port(
 ENCRYPTION_TEST_PORT = get_port(
     "UAV_ENCRYPTION_TEST_PORT", 14603
 )
+
+
+# Persistent MAVLink replay protection
+REPLAY_DB_PATH = Path(
+    os.getenv(
+        "UAV_REPLAY_DB_PATH",
+        str(BASE_DIR / ".secrets" / "replay_state.db")
+    )
+)

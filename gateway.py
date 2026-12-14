@@ -1,15 +1,21 @@
+import os
+os.environ["MAVLINK20"] = "1"
+
 from pymavlink import mavutil
 from datetime import datetime
 import time
 import socket
 
 from audit_logger import AuditLogger
-from auth import verify_tag
+from strict_signing import enable_strict_signing
+from replay_store import ReplayStore
+from security_config import REPLAY_DB_PATH
 from encryption import MAVLinkEncryptor
 from flood_protection import FloodProtection
 
 
 from security_config import (
+    SIGNING_KEY,
     GATEWAY_HOST,
     INPUT_PORT,
     OUTPUT_PORT,
@@ -24,6 +30,7 @@ flood_protection = FloodProtection(max_packets_per_second=200)
 audit_logger = AuditLogger()
 
 received_count = 0
+authentication_dropped = 0
 forwarded_count = 0
 dropped_count = 0
 
@@ -62,7 +69,7 @@ print("                    UAV SECURITY GATEWAY")
 print("=" * 70)
 print(f"[*] Input UDP port : {INPUT_PORT}")
 print(f"[*] Output UDP port: {OUTPUT_PORT}")
-print("[*] Authentication : HMAC-SHA256 for tagged STATUSTEXT")
+print("[*] Authentication : Strict MAVLink 2 signing")
 print("[*] Encryption     : AES-256-GCM")
 print("[*] Flood limit    : 200 packets/second")
 print(f"[*] Test source ID : {ATTACKER_SYSTEM_ID}")
@@ -72,6 +79,9 @@ print("-" * 70)
 receiver = mavutil.mavlink_connection(
     f"udpin:{GATEWAY_HOST}:{INPUT_PORT}"
 )
+replay_store = ReplayStore(REPLAY_DB_PATH)
+enable_strict_signing(receiver, SIGNING_KEY, replay_store)
+print("[SECURITY] Persistent replay protection enabled")
 sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
 print("[+] Gateway started; waiting for MAVLink traffic...")
@@ -125,6 +135,7 @@ try:
                 print(f"Total received : {received_count}")
                 print(f"Total forwarded: {forwarded_count}")
                 print(f"Total dropped  : {dropped_count}")
+                print(f"Authentication drops: {authentication_dropped}")
                 print(f"Limiter allowed: {flood_protection.allowed}")
                 print(f"Limiter dropped: {flood_protection.dropped}")
                 print(f"Attacker received : {attacker_received}")
@@ -153,49 +164,30 @@ try:
         print(f"Component ID: {component_id}")
         print(f"Sequence    : {sequence}")
 
-        allowed = True
+        allowed = (
+            message_type != "BAD_DATA"
+            and not message_type.startswith("UNKNOWN")
+            and msg.get_signed()
+        )
 
-        # HMAC verification for tagged STATUSTEXT
-        if message_type == "STATUSTEXT":
-            text = msg.text
-
-            if "|TAG:" in text:
-                message, received_tag = text.rsplit("|TAG:", 1)
-
-                if verify_tag(message, received_tag):
-                    print("Authentication: VALID")
-                    print("Decision      : ALLOW")
-                else:
-                    print("Authentication: INVALID")
-                    print("Decision      : DROP")
-                    allowed = False
-
-                    write_audit(
-                        event="AUTHENTICATION_FAILED",
-                        message_type=message_type,
-                        system_id=system_id,
-                        component_id=component_id,
-                        decision="DROP",
-                        details={"reason": "Invalid HMAC tag"}
-                    )
-            else:
-                print("Authentication: MISSING")
-                print("Decision      : DROP")
-                allowed = False
-
-                write_audit(
-                    event="AUTHENTICATION_MISSING",
-                    message_type=message_type,
-                    system_id=system_id,
-                    component_id=component_id,
-                    decision="DROP",
-                    details={
-                        "reason": "STATUSTEXT missing HMAC tag"
-                    }
-                )
-        else:
-            print("Authentication: NOT APPLIED")
+        if allowed:
+            print("Authentication: VALID MAVLINK2 SIGNATURE")
             print("Decision      : ALLOW")
+        else:
+            authentication_dropped += 1
+            print("Authentication: REJECTED")
+            print("Decision      : DROP")
+
+            write_audit(
+                event="AUTHENTICATION_FAILED",
+                message_type=message_type,
+                system_id=system_id,
+                component_id=component_id,
+                decision="DROP",
+                details={
+                    "reason": "Unsigned, invalid, replayed or unknown message"
+                }
+            )
 
         # Encrypt and forward allowed messages
         if allowed:
@@ -275,6 +267,7 @@ try:
             print(f"Total received : {received_count}")
             print(f"Total forwarded: {forwarded_count}")
             print(f"Total dropped  : {dropped_count}")
+            print(f"Authentication drops: {authentication_dropped}")
             print(f"Total drop rate: {drop_rate:.2f}%")
             print(f"Limiter allowed: {flood_protection.allowed}")
             print(f"Limiter dropped: {flood_protection.dropped}")
@@ -297,6 +290,7 @@ finally:
     print(f"Total received       : {received_count}")
     print(f"Total forwarded      : {forwarded_count}")
     print(f"Total dropped        : {dropped_count}")
+    print(f"Authentication drops: {authentication_dropped}")
     print(f"Flood limiter allowed: {flood_protection.allowed}")
     print(f"Flood limiter dropped: {flood_protection.dropped}")
     print("-" * 60)
@@ -311,4 +305,6 @@ finally:
 
     receiver.close()
     sender.close()
+    replay_store.close()
+    print("[SECURITY] Replay database connection closed")
     print("[*] Gateway sockets closed.")
